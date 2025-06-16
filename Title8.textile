@@ -1,0 +1,39 @@
+8. Настройте веб-сервер nginx как обратный прокси-сервер на ISP
+
+Устанавливаем пакет nginx на ISP
+
+apt-get install nginx
+
+systemctl enable --now nginx
+systemctl status nginx
+ 
+Создаём новый конфигурационный файл proxy:
+
+vim /etc/nginx/sites-enabled.d/proxy.conf
+
+server {
+	listen 80;
+	server_name moodle.au-team.irpo;
+	location / {
+		proxy_pass http://172.16.40.2:80;
+     	}
+} 
+
+server {
+	listen 80;
+	server_name wiki.au-team.irpo;
+	location / {
+		proxy_pass http://172.16.50.2:8080;
+     	}
+}
+
+:wq
+
+Применяем созданную конфигурацию
+
+systemctl restart nginx
+ 
+Проверяем работу обратного прокси с клиента HQ-CLI.
+
+В браузере http://moodle.au-team.irpo
+В браузере http://wiki.au-team.irpo
