@@ -1,0 +1,33 @@
+На BR-RTR
+
+iptables -t nat -A PREROUTING -i enp6s18 -p tcp --dport 80 -j DNAT --to-destination 192.168.0.2:8080
+iptables -t nat -A PREROUTING -i enp6s18 -p tcp --dport 3015 -j DNAT --to-destination 192.168.0.2
+
+где 
+enp6s18 - имя внешнего интерфейса на BR-RTR
+192.168.0.2 - IP адрес BR-SRV
+
+iptables-save > /etc/sysconfig/iptables
+systemctl restart iptables
+
+На HQ-RTR
+
+iptables -t nat -A PREROUTING -i enp6s18 -p tcp --dport 80 -j DNAT --to-destination 192.168.10.2:80
+iptables -t nat -A PREROUTING -i enp6s18 -p tcp --dport 3015 -j DNAT --to-destination 192.168.10.2
+
+enp6s18 - имя внешнего интерфейса на HQ-RTR
+192.168.10.2 - IP адрес HQ-SRV
+
+iptables-save > /etc/sysconfig/iptables
+systemctl restart iptables
+
+Проверка:
+
+На HQ-CLI
+
+В браузере http://172.16.50.2 (должен открыться сайт MediaWiki)
+В терминале ssh sshuser@172.16.50.2 -p 3015 (должен зайти на BR-SRV по ssh)
+
+На BR-SRV
+
+В терминале ssh sshuser@172.16.40.2 -p 3015 (должен зайти на HQ-SRV по ssh)
