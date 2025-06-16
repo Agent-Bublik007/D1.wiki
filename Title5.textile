@@ -1,0 +1,130 @@
+5. Развертывание приложений в Docker на сервере BR-SRV
+
+На BR-SRV (под root)
+
+apt-get update
+
+Установка docker и docker-compose:
+
+apt-get install docker-engine
+apt-get install docker-compose
+
+Добавляем  пользователя в группу docker;
+
+usermod user -aG docker
+
+Запускаем службу docker:
+
+systemctl enable --now docker
+
+На BR-SRV (под user)
+
+Создайте в домашней директории пользователя файл wiki.yml для приложения MediaWiki. 
+
+touch /home/user/wiki.yml
+
+Средствами docker compose должен создаваться стек контейнеров с приложением MediaWiki и базой данных. 
+(https://www.mediawiki.org/wiki/Docker/Hub)
+• Используйте два сервиса 
+• Основной контейнер MediaWiki должен называться wiki и использовать образ mediawiki 
+• Файл LocalSettings.php с корректными настройками должен находиться в домашней папке пользователя и автоматически монтироваться в образ. 
+• Контейнер с базой данных должен называться mariadb и использовать образ mariadb. 
+• Он должен создавать базу с названием mediawiki, доступную по стандартному порту, пользователя wiki с паролем WikiP@ssw0rd должен иметь права доступа к этой базе данных  
+• MediaWiki должна быть доступна извне через порт 8080.
+
+
+vim /home/user/wiki.yml
+
+services:
+  MediaWiki:
+    container_name: wiki
+    image: mediawiki
+    restart: always
+    ports: 
+      - 8080:80
+    links:
+      - database
+    volumes:
+      - images:/var/www/html/images
+      # - ./LocalSettings.php:/var/www/html/LocalSettings.php
+  database:
+    container_name: mariadb
+    image: mariadb
+    environment:
+      MYSQL_DATABASE: mediawiki
+      MYSQL_USER: wiki
+      MYSQL_PASSWORD: WikiP@ssw0rd
+      MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+    volumes:
+      - dbvolume:/var/lib/mysql
+volumes:
+  dbvolume:
+      external: true
+  images:
+
+:wq
+
+Создаем volume с именем dbvolume
+
+docker volume create dbvolume
+
+Запускаем docker compose для формирования конфигурационного файла LocalSettings.php
+
+docker compose -f wiki.yml up -d
+
+Проверяем работоспособность контейнеров
+
+docker ps -a
+
+На HQ-CLI
+
+В браузере вводим http://IP_BR-SRV:8080
+
+Нажимаем set up the wiki
+Нажимаем Далее
+Нажимаем Далее
+
+Тип базы данных - MariaDB, MySQL или совместимая
+Хост базы данных - mariadb
+Имя базы данных - mediawiki
+Префикс таблиц базы данных (без дефисов) - оставляем пустым
+Имя пользователя базы данных: wiki
+Пароль базы данных: WikiP@ssw0rd
+Нажимаем Далее
+
+Нажимаем Далее
+
+Название вики: DEMO-Wiki
+Ваше имя участника: admin
+Пароль: WikiP@ssw0rd
+Пароль еще раз: WikiP@ssw0rd
+Адрес электронной почты: admin@au-team.irpo
+Выбираем хватит уже, просто установите вики
+Нажимаем Далее
+
+Нажимаем Далее
+
+Нажимаем Далее
+
+Смотрим загрузки, там должен пояявиться файл LocalSettings.php (если его нет, нажимаем Загрузить LocalSettings.php)
+
+Переносим файл LocalSettings.php на сервер BR-SRV
+Открываем терминал
+
+scp -P 3015 '/home/user/Рабочий стол/LocalSettings.php' sshuser@192.168.0.2:/home/sshuser
+sudo cp /home/sshuser/LocalSettings.php /home/user
+
+На BR-SRV (под user)
+
+vim /home/user/wiki.yml
+
+убираем # перед строкой   - ./LocalSettings.php:/var/www/html/LocalSettings.php 
+
+Перезапускаем docker-compose
+
+docker compose -f wiki.yml stop
+docker compose -f wiki.yml up -d
+
+На HQ-CLI проверяем работоспособность mediawiki
+
+В браузере вводим http://IP_BR-SRV:8080
