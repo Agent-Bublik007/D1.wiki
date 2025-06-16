@@ -1,0 +1,48 @@
+3. Настройте службу сетевого времени на базе сервиса chrony
+
+Сервер времени ISP
+
+apt-get install chrony
+
+vim /etc/chrony.conf
+
+Расскомментируем и меняем строчку hwtimestamp (уберем #)
+
+hwtimestamp * 
+
+Расскомментируем и меняем строчку allow (уберем #)
+
+allow 0/0
+
+Расскомментируем и меняем строчку local stratum (уберем #)
+
+local stratum 5
+
+:wq
+
+Запускаем chrony и смотрим статус
+
+systemctl enable --now chronyd
+systemctl status chronyd
+
+Проверяем работоспособность сервера времени
+
+chronyc sources
+
+Клиенты сервера времени (HQ-SRV, HQ-RTR, HQ-CLI, BR-RTR, BR-SRV)
+
+vim /etc/chrony.conf
+
+Комментируем pool и добавляем строку server
+
+#pool pool.ntp.org iburst
+server 172.16.40.1 iburst (где 172.16.40.1 - адрес ISP)
+
+Запускаем chrony и смотрим статус
+
+systemctl restart chronyd
+systemctl status chronyd
+
+Проверяем работоспособность сервера времени
+
+chronyc sources
