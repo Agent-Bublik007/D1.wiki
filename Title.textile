@@ -1,0 +1,138 @@
+1. Настройте доменный контроллер Samba на машине HQ-SRV (https://docs.altlinux.org/ru-RU/domain/10.4/html-single/samba/index.html#id844)
+
+На HQ-SRV
+
+vim /etc/bind/rfc1912.conf
+
+!закомментировать наши изменения!
+
+:wq
+
+Установить пакет task-samba-dc для Samba DC
+
+apt-get install task-samba-dc
+
+На сервере должны быть установлены пакеты bind и bind-utils(уже установлено):
+
+apt-get install bind bind-utils
+
+⁠Настройка BIND9 для работы с Samba AD:
+
+Отключить chroot:
+
+control bind-chroot disabled
+
+Отключить KRB5RCACHETYPE:
+
+grep -q KRB5RCACHETYPE /etc/sysconfig/bind || echo 'KRB5RCACHETYPE="none"' >> /etc/sysconfig/bind
+
+Подключить плагин BIND_DLZ:
+
+grep -q 'bind-dns' /etc/bind/named.conf || echo 'include "/var/lib/samba/bind-dns/named.conf";' >> /etc/bind/named.conf
+
+Отредактировать файл /etc/bind/options.conf:
+
+в раздел options добавить строки:
+
+Пример файла /etc/bind/options.conf:
+
+options {
+        version "unknown";
+        directory "/etc/bind/zone";
+        dump-file "/var/run/named_dump.db";
+        statistics-file "/var/run/named.stats";
+        recursing-file "/var/run/recursing";
+
+
+        // disables the use of a PID file
+        pid-file none;
+        tkey-gssapi-keytab "/var/lib/samba/bind-dns/dns.keytab";
+        minimal-responses yes;
+
+        listen-on { any; };
+        listen-on-v6 { none; };
+
+        forward first;
+        forwarders { 77.88.8.8; };
+
+        allow-query { any; };
+        allow-recursion { any; };
+
+        //max-cache-ttl 86400;
+
+};
+
+logging {
+        category lame-servers {null;};
+};
+
+:wq
+
+Выполнить остановку bind:
+
+systemctl stop bind
+
+Очищаем базы и конфигурацию Samba
+
+rm -f /etc/samba/smb.conf
+rm -rf /var/lib/samba
+rm -rf /var/cache/samba
+mkdir -p /var/lib/samba/sysvol
+
+Создаем домен в  пакетном режиме
+
+samba-tool domain provision --realm=au-team.irpo --domain au-team --adminpass='P@ssw0rd' --dns-backend=BIND9_DLZ --server-role=dc
+
+Устанавливаем службы samba и bind по умолчанию и запускаем их:
+
+systemctl enable --now samba
+systemctl enable --now bind
+
+В момент создания домена Samba конфигурирует шаблон файла krb5.conf для домена в каталоге /var/lib/samba/private/. 
+Заменим этим файлом файл, находящийся в каталоге /etc/:
+
+cp /var/lib/samba/private/krb5.conf /etc/krb5.conf
+
+Проверка работоспособности домена
+
+samba-tool domain info 127.0.0.1
+
+Создаем записи DNS
+
+samba-tool dns add hq-srv.au-team.irpo au-team.irpo hq-rtr A 192.168.10.1 -Uadministrator
+samba-tool dns add hq-srv.au-team.irpo au-team.irpo hq-rtr A 192.168.20.1 -Uadministrator
+samba-tool dns add hq-srv.au-team.irpo au-team.irpo hq-rtr A 192.168.99.1 -Uadministrator
+samba-tool dns add hq-srv.au-team.irpo au-team.irpo br-rtr A 192.168.0.1 -Uadministrator
+samba-tool dns add hq-srv.au-team.irpo au-team.irpo br-srv A 192.168.0.2 -Uadministrator
+samba-tool dns add hq-srv.au-team.irpo au-team.irpo moodle A 172.16.40.1 -Uadministrator
+samba-tool dns add hq-srv.au-team.irpo au-team.irpo wiki A 172.16.50.1 -Uadministrator
+
+host wiki.au-team.irpo
+host moodle.au-team.irpo
+
+На HQ-CLI
+
+Для ввода компьютера в домен в Центре управления системой необходимо выбрать пункт Пользователи → Аутентификация.
+В окне модуля Аутентификация следует выбрать пункт Домен Active Directory, заполнить поля (Домен, Рабочая группа, Имя компьютера), выбрать пункт SSSD (в единственном домене) и нажать кнопку Применить
+
+На HQ-CLI после ввода в домен 
+
+В терминале:
+
+kinit administrator
+
+apt-get update
+apt-get install admc
+
+Запускаем приложение ADMC
+
+Создаем группу hq
+
+Создаем пользователей 
+user1.hq
+user2.hq
+user3.hq
+user4.hq
+user5.hq
+
+Добавляем всех созданных пользователей в группу hq
