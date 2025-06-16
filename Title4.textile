@@ -1,0 +1,34 @@
+4. Сконфигурируйте ansible на сервере BR-SRV
+
+На CLI запускаем службу ssh
+
+systemctl enable --now sshd
+
+На BR-SRV устанавливаем ansible
+
+apt-get update
+apt-get install ansible sshpass
+
+ansible --version
+
+vim /etc/ansible/ansible.cfg
+
+[defaults]
+
+inventory	= /etc/ansible/hosts
+interpreter_python=/usr/bin/python3
+...
+host_key_checking = False
+
+:wq
+
+vim /etc/ansible/hosts
+
+192.168.10.2 ansible_user=sshuser ansible_password=P@ssw0rd ansible_port=3015
+192.168.20.2 ansible_user=user ansible_password=resu ansible_port=22
+192.168.0.1 ansible_user=net_admin ansible_password=P@$$word ansible_port=22
+192.168.0.2 ansible_user=sshuser ansible_password=P@ssw0rd ansible_port=3015
+
+:wq
+
+ansible all -m ping
